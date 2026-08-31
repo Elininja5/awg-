@@ -1,0 +1,132 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.AI;
+
+[System.Serializable]
+public class TransformWithValue
+{
+    public Transform transform;
+    public float value;
+    public bool CheckedRecently = false;
+}
+[System.Serializable]
+public class HidingTransformWithValue
+{
+    public Transform transform;
+    public float value;
+    public bool CheckedRecently = false;
+}
+
+public class EnemyBehavior : MonoBehaviour
+{
+    public GameObject player;
+    public List<TransformWithValue> spots = new List<TransformWithValue>();
+    NavMeshAgent agent;
+    TransformWithValue currentTarget = null;
+    public float Stage;
+    public bool Hiding = false;
+    public Vector3 AlertPosition;
+    public Vector3 hide;
+
+    void Start()
+    {
+        agent = GetComponent<NavMeshAgent>();
+        Stage = 1;
+    }
+
+    void Update()
+    {
+        if (spots.Count == 0 || agent == null) return;
+        if (!Hiding)
+        {
+            if (currentTarget == null || !agent.pathPending)
+            {
+                TransformWithValue bestSpot = null;
+                float highestInterest = -1f;
+                bool allChecked = true;
+                foreach (var spot in spots)
+                {
+                    if (!spot.CheckedRecently)
+                    {
+                        allChecked = false;
+                        break;
+                    }
+                }
+                if (allChecked)
+                {
+                    foreach (var spot in spots)
+                        spot.CheckedRecently = false;
+                }
+                foreach (var spot in spots)
+                {
+                    if (spot.CheckedRecently) continue;
+
+                    float distance = Vector3.Distance(transform.position, spot.transform.position);
+                    distance = Mathf.Max(distance, 0.01f);
+
+                    float interest = spot.value / distance;
+
+                    if (interest > highestInterest)
+                    {
+                        highestInterest = interest;
+                        bestSpot = spot;
+                    }
+                }
+
+                if (bestSpot != null)
+                {
+                    currentTarget = bestSpot;
+                    bestSpot.CheckedRecently = true;
+                    agent.SetDestination(bestSpot.transform.position);
+                    Debug.Log("Going to: " + bestSpot.transform.name + " | Interest: " + highestInterest);
+                }
+            }
+            if (agent.remainingDistance < 0.5f)
+            {
+                EnterHidingSpot();
+            }
+        }
+        if (Hiding)
+        {
+            float distance = Vector3.Distance(transform.position, player.transform.position);
+            distance = Mathf.Max(distance, 0.01f);
+            if (distance < 0.5f)
+            {
+                ExitHidingSpot();
+            }
+        }
+    }
+    public void EnterHidingSpot()
+    {
+        Hiding = true;
+        float minDistance = 100;
+        foreach (var spot in spots)
+        {
+            float distance = Vector3.Distance(transform.position, spot.transform.position);
+            distance = Mathf.Max(distance, 0.01f);
+
+            if (distance < minDistance)
+            {
+                minDistance = distance;
+            }
+        }
+        foreach (var spot in spots)
+        {
+            float distance = Vector3.Distance(transform.position, spot.transform.position);
+            distance = Mathf.Max(distance, 0.01f);
+
+            if (distance == minDistance)
+            {
+                Transform hideTransform = spot.transform.Find("hide");
+                hide = hideTransform.position;
+                transform.position = hide;
+            }
+        }
+    }
+
+    public void ExitHidingSpot()
+    {
+        Debug.Log("Jumpscare");
+    }
+}
